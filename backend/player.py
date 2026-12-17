@@ -1,10 +1,5 @@
 from enum import Enum
 
-class Card:
-    def __init__(self, value, type):
-        self.value = value
-        self.type = type
-
 class Cards(Enum):
     SAFETY_NET = 1
     FOURTH_FLAG = 2
@@ -18,6 +13,11 @@ class Cards(Enum):
     LIGHTNING_STRIKE = 10
     HIJACK = 11
     WHIRLPOOL = 12
+
+class Card:
+    def __init__(self, value, type):
+        self.value = value
+        self.type = type
 
 class Player:
     def __init__(self):
