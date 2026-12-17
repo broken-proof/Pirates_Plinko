@@ -1,8 +1,8 @@
 from enum import Enum
 
 class Card:
-    def __init__(self, name, type):
-        self.name = name
+    def __init__(self, value, type):
+        self.value = value
         self.type = type
 
 class Cards(Enum):
@@ -35,15 +35,6 @@ class Player:
         if (self.cards[card] == 0):
             del self.cards[card]
 
-p1 = Player()
-card = Card(Cards.SAFETY_NET, "buff")
-card2 = Card(Cards.SAFETY_NET, "buff")
-
-p1.get_card(card.name.value)
-p1.get_card(card2.name.value)
-
-print(p1.cards)
-
-p1.use_card(card.name.value)
-p1.use_card(card.name.value)
-print(p1.cards)
+    def add_coins(self, amount):
+        self.coins += amount
+        return self.coins
