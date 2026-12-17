@@ -1,6 +1,6 @@
 import pygame
 
-pygame.init
+pygame.init()
 
 WINDOW_X, WINDOW_Y = 1280, 720
 
@@ -18,6 +18,6 @@ while running:
 
     pygame.display.flip()
 
-    clock.tick(60)  # limits FPS to 60
+    clock.tick(60)
 
 pygame.quit()
