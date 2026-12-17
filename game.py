@@ -2,7 +2,7 @@ import pygame
 
 pygame.init()
 
-WINDOW_X, WINDOW_Y = 1280, 720
+WINDOW_X, WINDOW_Y = 1280, 246
 
 screen = pygame.display.set_mode((WINDOW_X, WINDOW_Y))
 
