@@ -1,0 +1,59 @@
+ROLES
+-----
+Backend:  Game rules, with no pygame code. Board and drops, payouts, turns,
+          cards, CSV logging, simulations for the report.
+Frontend: Everything on screen. Drawing the board, clicks, coin animation,
+          hands and buttons, menus.
+
+The frontend never calculates game results. It asks the backend.
+
+
+FOLDERS
+-------
+backend/                    Backend owns
+frontend/                   Frontend owns
+main.py, config.py,
+backend/game.py (interface) Shared: tell the other person before changing
+
+All balance numbers (gold, multipliers, rounds, hand limit) live in config.py.
+
+
+GIT ROUTINE (we both work on main)
+----------------------------------
+Start of every session:
+    git pull
+
+After each small working piece:
+    git add .
+    git commit -m "What you did"
+    git pull --rebase
+    git push
+
+
+RULES
+-----
+1. Commit and push small and often, at least once per session.
+2. Only push code that runs. A crash on main breaks both of us.
+3. Stay in your own folder. Announce changes to shared files.
+4. Change the backend interface only by agreement.
+5. If "git pull --rebase" reports a conflict: fix the file, remove the
+   <<<<<<< markers, then run:
+       git add .
+       git rebase --continue
+       git push
+
+
+MILESTONES
+----------
+1. One drop: click a spot, plant flags, coin drops, gold is added.
+2. Full 1v1 game: turns, 8 rounds, winner screen.
+3. Cards: start with one buff and one nerf, then add the rest.
+4. Report and polish: simulations and stats, pirate art, play-testing,
+   balancing in config.py.
+
+
+COMMUNICATION
+-------------
+- Say what you're working on before starting.
+- Flag anything that changes the shared interface or config.py.
+- Play-test together after each milestone.
