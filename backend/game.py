@@ -61,9 +61,9 @@ class Game():
 
   #Plays the whole game, 8 drops each
   def run(self):
-    for i in range(16):
-      self.run_turn()
+    for i in range(6):
       print("Player 1:", self.player1.coins, "| Player 2:", self.player2.coins)
+      self.run_turn()
 
     print("\nCards used:", self.used_cards)
     if self.player1.coins > self.player2.coins:
@@ -74,6 +74,3 @@ class Game():
       print("Draw!")
 
 
-if __name__ == "__main__":
-  game = Game()
-  game.run()
