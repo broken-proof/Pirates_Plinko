@@ -56,13 +56,28 @@ class Game():
     def nerf_flags(self):
         match self.nerf:
             case Card.CHOP_CHOP:
-                pass
+                print("Which flag to remove (", end="")
+                for i in range(len(self.flags)):
+                    print(self.flags[i], end=" ")
+                    print("): ", end="")
+                    remove_flag = int(input(""))
+
+                self.flags.remove(remove_flag)
 
             case Card.CURRENT:
-                pass
+                direction = input("Which direction to push flags(Left/Right): ")
+                if direction.strip().lower() == "left":
+                    for i in range(len(self.flags)):
+                        self.flags[i] = max(1, self.flags[i] - 1)
+
+                elif direction.strip().lower() == "right":
+                    for i in range(len(self.flags)):
+                        self.flags[i] = min(9, self.flags[i] + 1)
 
             case Card.WHIRLPOOL:
-                pass
+                print("Randomizing coin drop location...")
+                self.drop_spot = random.randint(1, 5)
+                print(f"New drop spot is {self.drop_spot}")
 
     def result(self):
         #Buffs that affect before results
@@ -109,8 +124,6 @@ class Game():
                 for card in result.cards:
                     self.nerfer.get_card(card)
                     print("Stole card:", card.name)
-
-
 
         #Apply completed result to player
         self.dropper.add_coins(result.coins)
