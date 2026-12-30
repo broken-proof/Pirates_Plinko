@@ -1,186 +1,220 @@
-#Terminal version of the game
-from backend.player import *
-from backend.board import *
+#Rules of the game, split into steps so the frontend can call them
+#No printing, typing or pygame in here
+from dataclasses import dataclass
+from enum import Enum
+import random
 
-class Game():
+from backend.board import Board, DropResult
+from backend.player import Card, Player
+
+TOTAL_TURNS = 16
+HAND_LIMIT = 3
+
+#What the game is waiting for
+class Phase(Enum):
+    BUFF = 1
+    AIM = 2
+    NERF = 3
+    DROP = 4
+    COLLECT = 5
+    DISCARD = 6
+    GAME_OVER = 7
+
+#What each player gets from a turn
+@dataclass
+class TurnResult:
+    drops: list[DropResult] # Every coin dropped, before card effects
+    coins: int
+    cards: list[Card]
+    stolen_coins: int # Goes to the nerfer
+    stolen_cards: list[Card]
+
+#FOURTH_FLAG -> Fourth Flag
+def card_name(card):
+    return card.name.replace("_", " ").title()
+
+
+class Game:
     def __init__(self):
         self.player1 = Player()
         self.player2 = Player()
-        self.turn = 1
         self.board = Board()
+        self.turn = 1 # Player dropping (1 or 2)
+        self.turns_played = 0
         self.used_cards = []
+        self.start_turn()
+
+    #Clears last turn and sets who drops
+    def start_turn(self):
         self.buff = None
         self.nerf = None
+        self.nerf_choice = None
         self.drop_spot = None
         self.flags = []
+        self.result = None
+        self.messages = [] # What happened this turn
 
-        self.dropper = None
-        self.nerfer = None
-
-        self.lightning_strike = None
-        
-    def use_card(self, carder):
-        if carder == self.dropper:
-            print("Dropper's cards:")
-            for card in carder.buffs:
-                print(card.name, "x", carder.buffs[card])
+        if self.turn == 1:
+            self.dropper, self.nerfer = self.player1, self.player2
         else:
-            print("Nerfer's cards:")
-            for card in carder.nerfs:
-                print(card.name, "x", carder.nerfs[card])
-        
-        used_card = input("card to use (Enter to skip): ")
-        if used_card != "":
-            if used_card == self.dropper:
-                self.buff = carder.use_card(Card[used_card])
-            else:
-                self.nerf = carder.use_card(Card[used_card])
+            self.dropper, self.nerfer = self.player2, self.player1
 
-            if used_card == Card.LIGHTNING_STRIKE:
-                self.lightning_strike = int(input("Which barrel to strike(1-9): "))
+        # Nothing to choose without a buff
+        self.phase = Phase.BUFF if self.dropper.buffs else Phase.AIM
 
+    def player_name(self, player):
+        return "Player 1" if player is self.player1 else "Player 2"
+
+    def hand_size(self, player):
+        return sum(player.buffs.values()) + sum(player.nerfs.values())
+
+    #Player who has to discard, None if nobody
+    def over_limit(self):
+        for player in (self.dropper, self.nerfer):
+            if self.hand_size(player) > HAND_LIMIT:
+                return player
+        return None
+
+    def flags_allowed(self):
+        return 4 if self.buff == Card.FOURTH_FLAG else 3
+
+    #Card is None to skip
+    def play_buff(self, card):
+        if card is not None:
+            self.buff = self.dropper.use_card(card)
             self.used_cards.append(card)
+        self.phase = Phase.AIM
 
+    def aim(self, spot, flags):
+        self.drop_spot = spot
+        self.flags = list(flags)
 
-    def place_flag(self):
-        self.drop_spot = int(input("Drop spot (1-5): "))
-        num_flags = 3
+        if self.buff == Card.ARMOURED_SHIP:
+            self.messages.append("Armoured Ship: nerfs are blocked this turn")
+            self.phase = Phase.DROP
+        elif self.nerfer.nerfs:
+            self.phase = Phase.NERF
+        else:
+            self.phase = Phase.DROP
 
-        match self.buff:
-            case Card.FOURTH_FLAG:
-                num_flags = 4
+    #Card is None to skip
+    #Choice is a barrel (Lightning Strike, Chop Chop) or "left"/"right" (Current)
+    def play_nerf(self, card, choice=None):
+        if card is not None:
+            self.nerf = self.nerfer.use_card(card)
+            self.nerf_choice = choice
+            self.used_cards.append(card)
+            self.nerf_aim()
+        self.phase = Phase.DROP
 
-        for i in range(num_flags):
-            self.flags.append(int(input("Flag barrel (1-9): ")))
-
-    def nerf_flags(self):
+    #Nerfs that change the flags or drop spot
+    def nerf_aim(self):
         match self.nerf:
             case Card.CHOP_CHOP:
-                print("Which flag to remove (", end="")
-                for i in range(len(self.flags)):
-                    print(self.flags[i], end=" ")
-                    print("): ", end="")
-                    remove_flag = int(input(""))
-
-                self.flags.remove(remove_flag)
+                self.flags.remove(self.nerf_choice)
+                self.messages.append(f"Chop Chop: removed a flag from barrel {self.nerf_choice}")
 
             case Card.CURRENT:
-                direction = input("Which direction to push flags(Left/Right): ")
-                if direction.strip().lower() == "left":
-                    for i in range(len(self.flags)):
-                        self.flags[i] = max(1, self.flags[i] - 1)
-
-                elif direction.strip().lower() == "right":
-                    for i in range(len(self.flags)):
-                        self.flags[i] = min(9, self.flags[i] + 1)
+                move = -1 if self.nerf_choice == "left" else 1
+                # Flags at the edge stay on the board
+                self.flags = [min(9, max(1, flag + move)) for flag in self.flags]
+                self.messages.append(f"Current: flags moved {self.nerf_choice}")
 
             case Card.WHIRLPOOL:
-                print("Randomizing coin drop location...")
                 self.drop_spot = random.randint(1, 5)
-                print(f"New drop spot is {self.drop_spot}")
+                self.messages.append(f"Whirlpool: the drop spot is now {self.drop_spot}")
 
-    def result(self):
-        #Buffs that affect before results
-        match self.buff:
-            case Card.RUM:
-                self.board.flag_multipliers = {0: 1, 1: 3, 2: 3.5, 3: 4, 4: 4.5}
+    #Works out the drop but doesn't pay yet, so the coin can land first
+    def drop(self):
+        if self.buff == Card.RUM:
+            # Each flag count moves up one level, capped at 3.5
+            self.board.flag_multipliers = {0: 1, 1: 2.5, 2: 3, 3: 3.5, 4: 3.5}
 
-        #Calculate result
-        result = self.board.run(self.drop_spot, self.flags)
+        drops = [self.board.run(self.drop_spot, self.flags)]
+        if self.buff in (Card.DOUBLE_COIN, Card.SECOND_CHANCE):
+            drops.append(self.board.run(self.drop_spot, self.flags))
 
-        #Buffs that affect after results
-        match self.buff:
-            case Card.SAFETY_NET:
-                if result.barrel not in self.flags:
-                    result.coins += 3
+        # Reset Rum
+        self.board.flag_multipliers = {0: 1, 1: 2, 2: 2.5, 3: 3, 4: 3.5}
 
-            case Card.DOUBLE_COIN:
-                result2 = self.board.run(self.drop_spot, self.flags)
-                self.dropper.add_coins(result2.coins)
-                print("Second coin landed in barrel", result2.barrel, "for", result2.coins, "coins")
-                for card in result2.cards:
-                    self.dropper.get_card(card)
-                    print("Won card:", card.name)
+        for drop in drops:
+            self.messages.append(f"Landed in barrel {drop.barrel} for {int(drop.coins)} coins")
+
+        main = drops[0]
+        if self.buff == Card.SECOND_CHANCE and drops[1].coins > main.coins:
+            main = drops[1]
+        coins, cards = main.coins, main.cards
+        stolen_coins, stolen_cards = 0, []
+
+        if self.buff == Card.SAFETY_NET and main.barrel not in self.flags:
+            coins += 3
+            self.messages.append("Safety Net: +3 coins")
 
         match self.nerf:
             case Card.BARNACLES:
-                if result.barrel in self.flags:
-                    result.coins = max(0, result.coins - 3) #Clamp so that you dont lose coins unless we want that idk
+                if main.barrel in self.flags:
+                    coins = max(0, coins - 3)
+                    self.messages.append("Barnacles: -3 coins")
 
             case Card.LIGHTNING_STRIKE:
-                if result.barrel == self.lightning_strike:
-                    result.coins //= 2
-
-                    result.cards = result.cards[0:(len(result.cards) // 2)]
-                self.lightning_strike = None
+                if main.barrel == self.nerf_choice:
+                    coins //= 2
+                    cards = cards[:len(cards) // 2]
+                    self.messages.append("Lightning Strike: winnings halved")
 
             case Card.HIJACK:
-                result.coins //= 2
-                result.cards = result.cards[0:(len(result.cards) // 2)]
+                coins //= 2
+                cards = cards[:len(cards) // 2]
+                stolen_coins, stolen_cards = coins, cards
+                self.messages.append(f"Hijack: {self.winnings(self.nerfer, stolen_coins, stolen_cards)}")
 
-                self.nerfer.add_coins(result.coins)
-                print("Stole", result.coins, "coins")
+        # Nerfs don't affect the second coin
+        if self.buff == Card.DOUBLE_COIN:
+            coins += drops[1].coins
+            cards = cards + drops[1].cards
 
-                for card in result.cards:
-                    self.nerfer.get_card(card)
-                    print("Stole card:", card.name)
+        self.messages.append(self.winnings(self.dropper, coins, cards))
+        self.result = TurnResult(drops, int(coins), cards, int(stolen_coins), stolen_cards)
+        self.phase = Phase.COLLECT
+        return self.result
 
-        #Apply completed result to player
-        self.dropper.add_coins(result.coins)
-        print("Landed in barrel", result.barrel, "for", result.coins, "coins")
-        for card in result.cards:
+    def winnings(self, player, coins, cards):
+        items = [f"{int(coins)} coins"] + [card_name(card) for card in cards]
+        return f"{self.player_name(player)} gets " + ", ".join(items)
+
+    #Pays both players
+    def finish_drop(self):
+        self.dropper.add_coins(self.result.coins)
+        for card in self.result.cards:
             self.dropper.get_card(card)
-            print("Won card:", card.name)
 
-        #Reset 
-        self.board.flag_multipliers = {0: 1, 1: 2, 2: 2.5, 3: 3, 4: 3.5}
-        
+        self.nerfer.add_coins(self.result.stolen_coins)
+        for card in self.result.stolen_cards:
+            self.nerfer.get_card(card)
 
-    #One player drops, the other can nerf
-    def run_turn(self):
-        if self.turn == 1:
-            self.dropper = self.player1
-            self.nerfer = self.player2
-            print("\n--- Player 1 drops ---")
-        else:
-            self.dropper = self.player2
-            self.nerfer = self.player1
-            print("\n--- Player 2 drops ---")
+        self.end_turn()
 
-        # Buff
-        self.use_card(self.dropper)
+    #Discards 1 card from whoever is over the limit
+    def discard(self, card):
+        self.over_limit().use_card(card)
+        self.end_turn()
 
-        # Aim
-        self.place_flag()
+    #Waits for discards, then swaps players
+    def end_turn(self):
+        if self.over_limit():
+            self.phase = Phase.DISCARD
+            return
 
-        # Nerf
-        if self.buff == Card.ARMOURED_SHIP:
-            print("Nerf blocked by armoured ship")
-        else:
-            self.use_card(self.nerfer)
+        self.turns_played += 1
+        if self.turns_played == TOTAL_TURNS:
+            self.phase = Phase.GAME_OVER
+            return
 
-        #If nerf affects aim
-        self.nerf_flags()
+        self.turn = 3 - self.turn
+        self.start_turn()
 
-        # Drop and collect
-        self.result()
-        
-        # Swap players
-        if self.turn == 1:
-            self.turn = 2
-        else:
-            self.turn = 1
-
-    #Plays the whole game, 8 drops each
-    def run(self):
-        for i in range(6):
-            print("Player 1:", self.player1.coins, "| Player 2:", self.player2.coins)
-            self.run_turn()
-
-        print("\nCards used:", self.used_cards)
-        if self.player1.coins > self.player2.coins:
-            print("Player 1 wins!")
-        elif self.player2.coins > self.player1.coins:
-            print("Player 2 wins!")
-        else:
-            print("Draw!")
+    #Returns the winning player, None for a draw
+    def winner(self):
+        if self.player1.coins == self.player2.coins:
+            return None
+        return self.player1 if self.player1.coins > self.player2.coins else self.player2
