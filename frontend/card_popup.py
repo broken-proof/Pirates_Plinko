@@ -4,6 +4,7 @@ from config import *
 from backend.game import card_name
 from frontend.card_art import draw_card_art
 from frontend.card_info import CARD_INFO
+from frontend.shapes import draw_box, mix
 from frontend.text import draw_text
 
 #Large card shown over the game when a player clicks "?"
@@ -27,15 +28,15 @@ class CardPopup:
         x = self.rect.centerx
 
         screen.blit(self.shade, (0, 0))
-        pygame.draw.rect(screen, CREAM, self.rect, border_radius=18)
-        pygame.draw.rect(screen, color, self.rect, 10, border_radius=18)
+        draw_box(screen, self.rect, color, 20, mix(color, DARK, 0.4), 2, shadow=True)
+        draw_box(screen, self.rect.inflate(-20, -20), PARCHMENT, 12)
 
-        draw_text(screen, card_name(card), 40, DARK, center=(x, self.rect.y + 44))
-        draw_text(screen, f"{info.tier} {info.kind}", 24, color, center=(x, self.rect.y + 74))
+        draw_text(screen, card_name(card), 44, DARK, center=(x, self.rect.y + 44), title=True)
+        draw_text(screen, f"{info.tier} {info.kind}", 16, color, center=(x, self.rect.y + 76))
         draw_card_art(screen, card, self.art_rect)
-        draw_text(screen, info.effect, 28, DARK, top=(x, self.rect.y + 288), wrap=280)
-        pygame.draw.line(screen, MUTED, (x - 60, self.rect.y + 390), (x + 60, self.rect.y + 390), 2)
-        draw_text(screen, info.line, 23, BOARD, top=(x, self.rect.y + 406), wrap=280, italic=True)
+        draw_text(screen, info.effect, 19, DARK, top=(x, self.rect.y + 284), wrap=280)
+        pygame.draw.line(screen, BRASS, (x - 60, self.rect.y + 386), (x + 60, self.rect.y + 386), 2)
+        draw_text(screen, info.line, 16, mix(WOOD, DARK, 0.3), top=(x, self.rect.y + 402), wrap=270, italic=True)
 
-        pygame.draw.circle(screen, color, self.close_rect.center, 20)
-        draw_text(screen, "X", 28, CREAM, center=self.close_rect.center)
+        draw_box(screen, self.close_rect, color, 20, mix(color, DARK, 0.4), 2)
+        draw_text(screen, "X", 19, CREAM, center=self.close_rect.center)

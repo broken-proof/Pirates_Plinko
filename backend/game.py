@@ -20,6 +20,12 @@ class Phase(Enum):
     DISCARD = 6
     GAME_OVER = 7
 
+#One line of the payout, coins is how much it added or took away
+@dataclass
+class Step:
+    label: str
+    coins: int = 0
+
 #What each player gets from a turn
 @dataclass
 class TurnResult:
@@ -28,6 +34,7 @@ class TurnResult:
     cards: list[Card]
     stolen_coins: int # Goes to the nerfer
     stolen_cards: list[Card]
+    steps: list[Step] # How the dropper's coins were worked out
 
 #FOURTH_FLAG -> Fourth Flag
 def card_name(card):
@@ -35,13 +42,15 @@ def card_name(card):
 
 
 class Game:
-    def __init__(self):
+    def __init__(self, name1="Player 1", name2="Player 2"):
+        self.names = (name1, name2)
         self.player1 = Player()
         self.player2 = Player()
         self.board = Board()
         self.turn = 1 # Player dropping (1 or 2)
         self.turns_played = 0
-        self.used_cards = []
+        self.used_cards = [] # (player, card)
+        self.best_drop = [0, 0] # Most coins each player got in one turn
         self.start_turn()
 
     #Clears last turn and sets who drops
@@ -52,7 +61,7 @@ class Game:
         self.drop_spot = None
         self.flags = []
         self.result = None
-        self.messages = [] # What happened this turn
+        self.notice = "" # Card effect that happened before the drop
 
         if self.turn == 1:
             self.dropper, self.nerfer = self.player1, self.player2
@@ -63,7 +72,7 @@ class Game:
         self.phase = Phase.BUFF if self.dropper.buffs else Phase.AIM
 
     def player_name(self, player):
-        return "Player 1" if player is self.player1 else "Player 2"
+        return self.names[0] if player is self.player1 else self.names[1]
 
     def hand_size(self, player):
         return sum(player.buffs.values()) + sum(player.nerfs.values())
@@ -89,7 +98,7 @@ class Game:
     def play_buff(self, card):
         if card is not None:
             self.buff = self.dropper.use_card(card)
-            self.used_cards.append(card)
+            self.used_cards.append((self.dropper, card))
         self.phase = Phase.AIM
 
     def aim(self, spot, flags):
@@ -97,7 +106,7 @@ class Game:
         self.flags = list(flags)
 
         if self.buff == Card.ARMOURED_SHIP:
-            self.messages.append("Armoured Ship: nerfs are blocked this turn")
+            self.notice = "Armoured Ship: nerfs are blocked this turn"
             self.phase = Phase.DROP
         elif self.nerfer.nerfs:
             self.phase = Phase.NERF
@@ -110,7 +119,7 @@ class Game:
         if card is not None:
             self.nerf = self.nerfer.use_card(card)
             self.nerf_choice = choice
-            self.used_cards.append(card)
+            self.used_cards.append((self.nerfer, card))
             self.nerf_aim()
         self.phase = Phase.DROP
 
@@ -119,21 +128,22 @@ class Game:
         match self.nerf:
             case Card.CHOP_CHOP:
                 self.flags.remove(self.nerf_choice)
-                self.messages.append(f"Chop Chop: removed a flag from barrel {self.nerf_choice}")
+                self.notice = f"Chop Chop: a flag was cut down at barrel {self.nerf_choice}"
 
             case Card.CURRENT:
                 move = -1 if self.nerf_choice == "left" else 1
                 # Flags at the edge stay on the board
                 self.flags = [min(9, max(1, flag + move)) for flag in self.flags]
-                self.messages.append(f"Current: flags moved {self.nerf_choice}")
+                self.notice = f"Current: every flag drifted {self.nerf_choice}"
 
             case Card.WHIRLPOOL:
                 self.drop_spot = random.randint(1, 5)
-                self.messages.append(f"Whirlpool: the drop spot is now {self.drop_spot}")
+                self.notice = f"Whirlpool: the coin now drops from spot {self.drop_spot}"
 
     #Works out the drop but doesn't pay yet, so the coin can land first
     def drop(self):
-        self.board.flag_multipliers = self.multipliers()
+        multipliers = self.multipliers()
+        self.board.flag_multipliers = multipliers
 
         drops = [self.board.run(self.drop_spot, self.flags)]
         if self.buff in (Card.DOUBLE_COIN, Card.SECOND_CHANCE):
@@ -142,53 +152,68 @@ class Game:
         # Reset Rum
         self.board.flag_multipliers = {0: 1, 1: 2, 2: 2.5, 3: 3, 4: 3.5}
 
-        for drop in drops:
-            self.messages.append(f"Landed in barrel {drop.barrel} for {int(drop.coins)} coins")
-
-        dropper = self.player_name(self.dropper)
+        steps = []
         main = drops[0]
         if self.buff == Card.SECOND_CHANCE:
-            if drops[1].coins > main.coins:
-                main = drops[1]
-            self.messages.append(f"Second Chance: {dropper} keeps barrel {main.barrel}")
+            other = drops[1]
+            if other.coins > main.coins:
+                main, other = other, main
+            steps.append(Step(f"Second Chance: threw back barrel {other.barrel} ({int(other.coins)} coins)"))
+
+        steps += self.drop_steps(main, multipliers)
         coins, cards = main.coins, main.cards
         stolen_coins, stolen_cards = 0, []
 
         if self.buff == Card.SAFETY_NET and main.barrel not in self.flags:
             coins += 3
-            self.messages.append(f"Safety Net: {dropper} gains 3 extra coins")
+            steps.append(Step("Safety Net", 3))
 
         match self.nerf:
             case Card.BARNACLES:
                 if main.barrel in self.flags:
+                    steps.append(Step("Barnacles", int(max(0, coins - 3) - coins)))
                     coins = max(0, coins - 3)
-                    self.messages.append(f"Barnacles: {dropper} loses 3 coins")
 
             case Card.LIGHTNING_STRIKE:
                 if main.barrel == self.nerf_choice:
-                    coins //= 2
-                    cards = cards[:len(cards) // 2]
-                    self.messages.append(f"Lightning Strike: {dropper}'s winnings are halved")
+                    half, half_cards = coins // 2, cards[:len(cards) // 2]
+                    lost = len(cards) - len(half_cards)
+                    steps.append(Step(f"Lightning Strike (halved{self.lost_text(lost)})", int(half - coins)))
+                    coins, cards = half, half_cards
 
             case Card.HIJACK:
-                coins //= 2
-                cards = cards[:len(cards) // 2]
-                stolen_coins, stolen_cards = coins, cards
-                self.messages.append(f"Hijack: {self.winnings(self.nerfer, 'steals', stolen_coins, stolen_cards)}")
+                half, half_cards = coins // 2, cards[:len(cards) // 2]
+                # Both players get half, so an odd card is lost
+                lost = len(cards) - 2 * len(half_cards)
+                steps.append(Step(f"Hijack (halved{self.lost_text(lost)})", int(half - coins)))
+                coins, cards = half, half_cards
+                stolen_coins, stolen_cards = half, half_cards
 
         # Nerfs don't affect the second coin
         if self.buff == Card.DOUBLE_COIN:
+            steps += self.drop_steps(drops[1], multipliers, "Second coin: barrel")
             coins += drops[1].coins
             cards = cards + drops[1].cards
 
-        self.messages.append(self.winnings(self.dropper, 'gets', coins, cards))
-        self.result = TurnResult(drops, int(coins), cards, int(stolen_coins), stolen_cards)
+        self.result = TurnResult(drops, int(coins), cards, int(stolen_coins), stolen_cards, steps)
         self.phase = Phase.COLLECT
         return self.result
 
-    def winnings(self, player, verb, coins, cards):
-        items = [f"{int(coins)} coins"] + [card_name(card) for card in cards]
-        return f"{self.player_name(player)} {verb} " + ", ".join(items)
+    #Barrel gold, then what the flags added
+    def drop_steps(self, drop, multipliers, label="Barrel"):
+        gold = self.board.barrels[drop.barrel - 1].gold
+        steps = [Step(f"{label} {drop.barrel}", gold)]
+        count = self.flags.count(drop.barrel)
+        if count:
+            flags = "1 flag" if count == 1 else f"{count} flags"
+            rum = " with Rum" if self.buff == Card.RUM else ""
+            steps.append(Step(f"{flags} (x{multipliers[count]}{rum})", int(drop.coins) - gold))
+        return steps
+
+    def lost_text(self, amount):
+        if amount == 0:
+            return ""
+        return ", 1 card lost" if amount == 1 else f", {amount} cards lost"
 
     #Pays both players
     def finish_drop(self):
@@ -200,6 +225,8 @@ class Game:
         for card in self.result.stolen_cards:
             self.nerfer.get_card(card)
 
+        dropper = self.turn - 1
+        self.best_drop[dropper] = max(self.best_drop[dropper], self.result.coins)
         self.end_turn()
 
     #Discards 1 card from whoever is over the limit

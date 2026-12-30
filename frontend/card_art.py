@@ -33,13 +33,13 @@ def draw_card_art(screen, card, rect):
         case Card.ARMOURED_SHIP:
             pygame.draw.line(screen, DARK, (x, y + 20), (x, y - 60), 5)
             pygame.draw.polygon(screen, CREAM, [(x + 6, y - 55), (x + 60, y + 5), (x + 6, y + 5)])
-            pygame.draw.polygon(screen, BOARD, [(x - 85, y + 15), (x + 85, y + 15), (x + 55, y + 58), (x - 55, y + 58)])
+            pygame.draw.polygon(screen, WOOD, [(x - 85, y + 15), (x + 85, y + 15), (x + 55, y + 58), (x - 55, y + 58)])
             for i in range(-2, 3):
                 pygame.draw.circle(screen, MUTED, (x + i * 26, y + 34), 9)
 
         case Card.RUM:
-            pygame.draw.rect(screen, BOARD, (x - 28, y - 20, 56, 80), border_radius=12)
-            pygame.draw.rect(screen, BOARD, (x - 10, y - 58, 20, 45))
+            pygame.draw.rect(screen, WOOD, (x - 28, y - 20, 56, 80), border_radius=12)
+            pygame.draw.rect(screen, WOOD, (x - 10, y - 58, 20, 45))
             pygame.draw.rect(screen, GOLD, (x - 12, y - 66, 24, 12))
             pygame.draw.rect(screen, CREAM, (x - 28, y + 5, 56, 30))
 
@@ -60,7 +60,7 @@ def draw_card_art(screen, card, rect):
         case Card.CHOP_CHOP:
             pygame.draw.line(screen, CREAM, (x - 35, y + 55), (x - 35, y + 10), 5)
             draw_flag(screen, x - 20, y - 5, 55)
-            pygame.draw.line(screen, BOARD, (x + 70, y + 50), (x + 25, y - 5), 8)
+            pygame.draw.line(screen, WOOD, (x + 70, y + 50), (x + 25, y - 5), 8)
             pygame.draw.polygon(screen, MUTED, [(x + 38, y - 22), (x + 12, y + 2), (x + 5, y - 25)])
 
         case Card.CURRENT:
@@ -78,7 +78,7 @@ def draw_card_art(screen, card, rect):
             draw_coin(screen, x, y, 34)
             for side in (-1, 1):
                 pygame.draw.line(screen, CREAM, (x - side * 70, y + 55), (x + side * 60, y - 55), 7)
-                pygame.draw.line(screen, BOARD, (x - side * 70, y + 28), (x - side * 40, y + 55), 7)
+                pygame.draw.line(screen, WOOD, (x - side * 70, y + 28), (x - side * 40, y + 55), 7)
 
         case Card.WHIRLPOOL:
             spiral = [(x + i * 0.75 * math.cos(i * 0.22), y + i * 0.6 * math.sin(i * 0.22)) for i in range(110)]
