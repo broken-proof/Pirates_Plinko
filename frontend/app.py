@@ -5,6 +5,7 @@ from backend.game import Game, Phase
 from backend.player import Card
 from frontend.animations import CoinAnimation
 from frontend.board_view import BoardView
+from frontend.card_popup import CardPopup
 from frontend.hud import Hud
 
 #Runs the window and turns clicks into game moves
@@ -16,6 +17,8 @@ class App:
         self.screen = pygame.display.set_mode(WINDOW_SIZE, pygame.SCALED | pygame.RESIZABLE)
         self.clock = pygame.time.Clock()
         self.hud = Hud()
+        self.card_popup = CardPopup()
+        self.mouse = (0, 0)
         self.new_game()
 
     def new_game(self):
@@ -25,6 +28,7 @@ class App:
         self.pending_nerf = None # Nerf waiting for a barrel, flag or direction
         self.coins = [] # Coin animations for this turn
         self.messages = [] # Hides the result until the coins land
+        self.open_card = None # Card shown large on screen
 
     def clear_aim(self):
         self.spot = None
@@ -39,9 +43,13 @@ class App:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
-                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                    self.click(event.pos)
+                elif event.type == pygame.MOUSEBUTTONDOWN:
+                    if event.button == 1:
+                        self.click(event.pos)
+                    elif event.button == 3:
+                        self.right_click(event.pos)
 
+            self.mouse = pygame.mouse.get_pos()
             self.update(dt)
             self.draw()
             pygame.display.flip()
@@ -140,21 +148,64 @@ class App:
                 return ["Play Again"]
         return []
 
+    #Cards the active player can click
+    def usable_cards(self):
+        match self.game.phase:
+            case Phase.BUFF:
+                return list(self.game.dropper.buffs)
+            case Phase.NERF:
+                # Only the chosen nerf stays lit while it needs a target
+                return [self.pending_nerf] if self.pending_nerf else list(self.game.nerfer.nerfs)
+            case Phase.DISCARD:
+                player = self.game.over_limit()
+                return list(player.buffs) + list(player.nerfs)
+        return []
+
+    #Barrels to highlight, only ones the coin can reach
+    def open_barrels(self):
+        if self.game.phase == Phase.AIM and self.spot and len(self.flags) < self.game.flags_allowed():
+            return self.board_view.reachable(self.spot)
+        if self.pending_nerf == Card.LIGHTNING_STRIKE:
+            return self.board_view.reachable(self.game.drop_spot)
+        if self.pending_nerf == Card.CHOP_CHOP:
+            return self.game.flags
+        return []
+
     def draw(self):
         # The aim isn't saved in the game until it's confirmed
         aiming = self.game.phase == Phase.AIM
         spot = self.spot if aiming else self.game.drop_spot
         flags = self.flags if aiming else self.game.flags
         coins = [coin.position() for coin in self.coins]
+        open_spots = range(1, 6) if aiming and spot is None else []
+        messages = ["Right-click a barrel to take back a flag"] if aiming and flags else self.messages
 
         self.screen.fill(BACKGROUND)
-        self.board_view.draw(self.screen, spot, flags, coins)
-        self.hud.draw(self.screen, self.game, self.active_player(), self.prompt(), self.buttons(), self.messages)
+        self.board_view.draw(self.screen, spot, flags, coins, open_spots, self.open_barrels())
+        self.hud.draw(self.screen, self.game, self.active_player(), self.usable_cards(),
+                      self.prompt(), self.buttons(), messages)
+
+        hovered = self.board_view.barrel_at(self.mouse)
+        if self.open_card:
+            self.card_popup.draw(self.screen, self.open_card)
+        elif hovered and not self.is_dropping():
+            flag_count = flags.count(hovered)
+            self.board_view.draw_barrel_info(self.screen, hovered, flag_count, self.game.multipliers()[flag_count])
 
     #---- Clicks ----
 
     def click(self, pos):
         if self.is_dropping():
+            return
+
+        # The large card blocks everything behind it
+        if self.open_card:
+            if self.card_popup.closes(pos):
+                self.open_card = None
+            return
+
+        self.open_card = self.hud.info_at(pos, self.game)
+        if self.open_card:
             return
 
         button = self.hud.button_at(pos, self.buttons())
@@ -165,7 +216,7 @@ class App:
         match self.game.phase:
             case Phase.BUFF:
                 card = self.hud.card_at(pos, self.game, self.game.dropper)
-                if card in self.game.dropper.buffs:
+                if card in self.usable_cards():
                     self.game.play_buff(card)
             case Phase.AIM:
                 self.click_aim(pos)
@@ -176,6 +227,12 @@ class App:
                 if card:
                     self.game.discard(card)
                     self.clear_coins()
+
+    #Takes back a flag
+    def right_click(self, pos):
+        barrel = self.board_view.barrel_at(pos)
+        if self.open_card is None and self.game.phase == Phase.AIM and barrel in self.flags:
+            self.flags.remove(barrel)
 
     def click_button(self, button):
         match button:

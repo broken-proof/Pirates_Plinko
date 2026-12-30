@@ -75,6 +75,13 @@ class Game:
                 return player
         return None
 
+    #Multiplier for each number of flags this turn
+    def multipliers(self):
+        if self.buff == Card.RUM:
+            # Each flag count moves up one level, capped at 3.5
+            return {0: 1, 1: 2.5, 2: 3, 3: 3.5, 4: 3.5}
+        return self.board.flag_multipliers
+
     def flags_allowed(self):
         return 4 if self.buff == Card.FOURTH_FLAG else 3
 
@@ -126,9 +133,7 @@ class Game:
 
     #Works out the drop but doesn't pay yet, so the coin can land first
     def drop(self):
-        if self.buff == Card.RUM:
-            # Each flag count moves up one level, capped at 3.5
-            self.board.flag_multipliers = {0: 1, 1: 2.5, 2: 3, 3: 3.5, 4: 3.5}
+        self.board.flag_multipliers = self.multipliers()
 
         drops = [self.board.run(self.drop_spot, self.flags)]
         if self.buff in (Card.DOUBLE_COIN, Card.SECOND_CHANCE):
@@ -140,47 +145,50 @@ class Game:
         for drop in drops:
             self.messages.append(f"Landed in barrel {drop.barrel} for {int(drop.coins)} coins")
 
+        dropper = self.player_name(self.dropper)
         main = drops[0]
-        if self.buff == Card.SECOND_CHANCE and drops[1].coins > main.coins:
-            main = drops[1]
+        if self.buff == Card.SECOND_CHANCE:
+            if drops[1].coins > main.coins:
+                main = drops[1]
+            self.messages.append(f"Second Chance: {dropper} keeps barrel {main.barrel}")
         coins, cards = main.coins, main.cards
         stolen_coins, stolen_cards = 0, []
 
         if self.buff == Card.SAFETY_NET and main.barrel not in self.flags:
             coins += 3
-            self.messages.append("Safety Net: +3 coins")
+            self.messages.append(f"Safety Net: {dropper} gains 3 extra coins")
 
         match self.nerf:
             case Card.BARNACLES:
                 if main.barrel in self.flags:
                     coins = max(0, coins - 3)
-                    self.messages.append("Barnacles: -3 coins")
+                    self.messages.append(f"Barnacles: {dropper} loses 3 coins")
 
             case Card.LIGHTNING_STRIKE:
                 if main.barrel == self.nerf_choice:
                     coins //= 2
                     cards = cards[:len(cards) // 2]
-                    self.messages.append("Lightning Strike: winnings halved")
+                    self.messages.append(f"Lightning Strike: {dropper}'s winnings are halved")
 
             case Card.HIJACK:
                 coins //= 2
                 cards = cards[:len(cards) // 2]
                 stolen_coins, stolen_cards = coins, cards
-                self.messages.append(f"Hijack: {self.winnings(self.nerfer, stolen_coins, stolen_cards)}")
+                self.messages.append(f"Hijack: {self.winnings(self.nerfer, 'steals', stolen_coins, stolen_cards)}")
 
         # Nerfs don't affect the second coin
         if self.buff == Card.DOUBLE_COIN:
             coins += drops[1].coins
             cards = cards + drops[1].cards
 
-        self.messages.append(self.winnings(self.dropper, coins, cards))
+        self.messages.append(self.winnings(self.dropper, 'gets', coins, cards))
         self.result = TurnResult(drops, int(coins), cards, int(stolen_coins), stolen_cards)
         self.phase = Phase.COLLECT
         return self.result
 
-    def winnings(self, player, coins, cards):
+    def winnings(self, player, verb, coins, cards):
         items = [f"{int(coins)} coins"] + [card_name(card) for card in cards]
-        return f"{self.player_name(player)} gets " + ", ".join(items)
+        return f"{self.player_name(player)} {verb} " + ", ".join(items)
 
     #Pays both players
     def finish_drop(self):
