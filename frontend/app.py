@@ -3,6 +3,7 @@ import pygame
 from config import *
 from backend.game import Game, Phase
 from backend.player import Card
+from frontend.animations import CoinAnimation
 from frontend.board_view import BoardView
 from frontend.hud import Hud
 
@@ -22,6 +23,8 @@ class App:
         self.board_view = BoardView(self.game.board)
         self.clear_aim()
         self.pending_nerf = None # Nerf waiting for a barrel, flag or direction
+        self.coins = [] # Coin animations for this turn
+        self.messages = [] # Hides the result until the coins land
 
     def clear_aim(self):
         self.spot = None
@@ -30,18 +33,46 @@ class App:
     def run(self):
         running = True
         while running:
+            # Seconds since the last frame, capped so a freeze doesn't skip the animation
+            dt = min(self.clock.tick(FPS) / 1000, 0.05)
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     self.click(event.pos)
 
+            self.update(dt)
             self.draw()
             pygame.display.flip()
-            self.clock.tick(FPS)
         pygame.quit()
 
+    def update(self, dt):
+        for coin in self.coins:
+            coin.update(dt)
+        if not self.is_dropping():
+            self.messages = self.game.messages
+
+    #True while any coin is still falling
+    def is_dropping(self):
+        return any(not coin.is_done() for coin in self.coins)
+
+    def drop_coins(self):
+        self.messages = list(self.game.messages)
+        drops = self.game.drop().drops
+        same_barrel = len(drops) == 2 and drops[0].barrel == drops[1].barrel
+        for i, drop in enumerate(drops):
+            # Two coins in one barrel rest side by side
+            shift = i * 28 - 14 if same_barrel else 0
+            path = self.board_view.coin_path(self.game.drop_spot, drop.bounces, shift)
+            self.coins.append(CoinAnimation(path, i * SECOND_COIN_DELAY))
+
     #---- What the screen shows ----
+
+    #Coins stay in the barrel until the next turn starts
+    def clear_coins(self):
+        if self.game.result is None:
+            self.coins = []
 
     #Player who has to do something
     def active_player(self):
@@ -56,6 +87,9 @@ class App:
 
     def prompt(self):
         name = self.game.player_name(self.active_player())
+        if self.is_dropping():
+            return "Here it goes..."
+
         match self.game.phase:
             case Phase.BUFF:
                 return f"{name}: play a buff or skip"
@@ -83,6 +117,9 @@ class App:
                 return "It's a draw!" if self.game.winner() is None else f"{name} wins!"
 
     def buttons(self):
+        if self.is_dropping():
+            return []
+
         match self.game.phase:
             case Phase.BUFF:
                 return ["Skip"]
@@ -108,15 +145,18 @@ class App:
         aiming = self.game.phase == Phase.AIM
         spot = self.spot if aiming else self.game.drop_spot
         flags = self.flags if aiming else self.game.flags
-        drops = self.game.result.drops if self.game.result else []
+        coins = [coin.position() for coin in self.coins]
 
         self.screen.fill(BACKGROUND)
-        self.board_view.draw(self.screen, spot, flags, drops)
-        self.hud.draw(self.screen, self.game, self.active_player(), self.prompt(), self.buttons())
+        self.board_view.draw(self.screen, spot, flags, coins)
+        self.hud.draw(self.screen, self.game, self.active_player(), self.prompt(), self.buttons(), self.messages)
 
     #---- Clicks ----
 
     def click(self, pos):
+        if self.is_dropping():
+            return
+
         button = self.hud.button_at(pos, self.buttons())
         if button:
             self.click_button(button)
@@ -135,6 +175,7 @@ class App:
                 card = self.hud.card_at(pos, self.game, self.game.over_limit())
                 if card:
                     self.game.discard(card)
+                    self.clear_coins()
 
     def click_button(self, button):
         match button:
@@ -153,9 +194,10 @@ class App:
             case "Cancel":
                 self.pending_nerf = None
             case "Drop":
-                self.game.drop()
+                self.drop_coins()
             case "Continue":
                 self.game.finish_drop()
+                self.clear_coins()
             case "Play Again":
                 self.new_game()
 

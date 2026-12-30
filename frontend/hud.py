@@ -37,7 +37,7 @@ class Hud:
                 return label
         return None
 
-    def draw(self, screen, game, active, prompt, labels):
+    def draw(self, screen, game, active, prompt, labels, messages):
         center = WINDOW_SIZE[0] // 2
         turn = min(game.turns_played + 1, TOTAL_TURNS)
         draw_text(screen, f"Turn {turn} of {TOTAL_TURNS}", 22, MUTED, center=(center, 20))
@@ -46,7 +46,7 @@ class Hud:
         for player, panel in zip((game.player1, game.player2), self.panels):
             self.draw_player(screen, game, player, panel, player is active)
 
-        for i, message in enumerate(game.messages):
+        for i, message in enumerate(messages):
             draw_text(screen, message, 22, CREAM, center=(center, 586 + i * 19))
 
         for label, rect in self.button_rects(labels):

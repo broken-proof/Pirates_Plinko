@@ -32,8 +32,20 @@ class BoardView:
                 return number
         return None
 
-    #Drops is empty until the coin has landed
-    def draw(self, screen, spot, flags, drops):
+    #Points a coin passes through: drop spot, a peg in each row, barrel
+    #Shift moves where it rests, so two coins fit in one barrel
+    def coin_path(self, spot, bounces, shift=0):
+        x = self.spot_x(spot)
+        points = [(x, SPOT_Y)]
+        for row, bounce in enumerate(bounces):
+            # Rests on top of the peg
+            points.append((x, PEG_TOP + row * PEG_GAP - PEG_RADIUS - COIN_RADIUS))
+            x += BARREL_SPACING / 2 if bounce == 1 else -BARREL_SPACING / 2
+        points.append((x + shift, BARREL_TOP + 100))
+        return points
+
+    #Coins is a list of positions
+    def draw(self, screen, spot, flags, coins):
         pygame.draw.rect(screen, BOARD, self.rect, border_radius=16)
 
         for number, rect in self.spot_rects.items():
@@ -45,18 +57,16 @@ class BoardView:
             self.draw_barrel(screen, barrel)
             self.draw_flags(screen, barrel.number, flags.count(barrel.number))
 
-        for i, drop in enumerate(drops):
-            # Side by side if there are two coins
-            x = self.barrel_x(drop.barrel) + (i * 28 - 14 if len(drops) == 2 else 0)
-            pygame.draw.circle(screen, GOLD, (x, BARREL_TOP + 100), 13)
-            pygame.draw.circle(screen, DARK, (x, BARREL_TOP + 100), 13, 2)
+        for position in coins:
+            pygame.draw.circle(screen, GOLD, position, COIN_RADIUS)
+            pygame.draw.circle(screen, DARK, position, COIN_RADIUS, 2)
 
     #Each row is half a barrel wider on both sides
     def draw_pegs(self, screen):
         for row in range(4):
             for i in range(5 + row):
                 x = self.barrel_x(3) + (i - row / 2) * BARREL_SPACING
-                pygame.draw.circle(screen, CREAM, (x, PEG_TOP + row * PEG_GAP), 6)
+                pygame.draw.circle(screen, CREAM, (x, PEG_TOP + row * PEG_GAP), PEG_RADIUS)
 
     def draw_barrel(self, screen, barrel):
         rect = self.barrel_rects[barrel.number]

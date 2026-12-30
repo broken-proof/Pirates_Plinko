@@ -23,3 +23,10 @@ PEG_TOP = 190
 PEG_GAP = 52
 BARREL_TOP = 430
 BUTTON_Y = 672
+PEG_RADIUS = 6
+COIN_RADIUS = 13
+
+#Coin animation
+COIN_STEP_TIME = 0.3 # Seconds between pegs
+COIN_HOP = 14 # Height of each bounce
+SECOND_COIN_DELAY = 0.6
