@@ -2,28 +2,31 @@
 WINDOW_SIZE = (1280, 720)
 FPS = 60
 
-#Colours: a ship cabin at night
-WALL = (54, 37, 33)
-WOOD_DARK = (66, 44, 36)
-WOOD = (112, 74, 50)
-WOOD_LIGHT = (150, 101, 66)
-PANEL = (50, 35, 34)
-PARCHMENT = (241, 224, 188)
-CREAM = (250, 236, 208)
-MUTED = (196, 172, 144)
-DARK = (48, 32, 28)
-GOLD = (242, 188, 86)
-BRASS = (190, 142, 70)
-LANTERN = (255, 176, 84)
-BUFF = (84, 134, 92)
-NERF = (176, 78, 66)
-FLAG = (214, 66, 54)
-SEA = (62, 104, 122)
-NIGHT = (24, 32, 58)
+#Colours: a ship cabin at night, matched to the card art (blue sea, copper, coral)
+WALL = (47, 37, 43)
+WOOD_DARK = (72, 45, 42)
+WOOD = (128, 80, 62)
+WOOD_LIGHT = (172, 112, 86)
+PANEL = (34, 42, 62)
+PARCHMENT = (245, 231, 210)
+CREAM = (253, 242, 226)
+MUTED = (188, 180, 178)
+DARK = (50, 34, 36)
+GOLD = (243, 192, 104)
+BRASS = (200, 142, 94)
+LANTERN = (255, 176, 96)
+BUFF = (46, 118, 130)
+NERF = (188, 66, 62)
+CARD_TINT = 0.14 # How much buff or nerf colour is in the card paper, 0 for none
+FLAG = (216, 76, 66)
+SEA = (72, 132, 192)
+NIGHT = (50, 56, 86)
 
 #Layout
 BOARD_RECT = (275, 90, 730, 480)
 PANEL_RECTS = [(20, 90, 235, 480), (1025, 90, 235, 480)] # Player 1, Player 2
+CARD_SIZE = (168, 104) # Up to 3 cards in a hand
+SMALL_CARD_SIZE = (102, 64) # Two columns, when a player has to discard
 BARREL_SPACING = 78
 SPOT_Y = 140
 PEG_TOP = 190

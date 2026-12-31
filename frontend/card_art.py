@@ -1,9 +1,15 @@
-#Placeholder pictures, to be replaced by custom images later
+#Card pictures: the custom image if there is one, otherwise a simple drawing
 import math
+from functools import lru_cache
 import pygame
 
 from config import *
+from backend.game import card_name
 from backend.player import Card
+from frontend.assets import load_card_image
+from frontend.card_info import CARD_INFO
+from frontend.shapes import draw_box
+from frontend.text import draw_text
 
 def draw_coin(screen, x, y, radius=30):
     pygame.draw.circle(screen, GOLD, (x, y), radius)
@@ -13,9 +19,35 @@ def draw_flag(screen, x, y, height=80):
     pygame.draw.line(screen, CREAM, (x, y), (x, y - height), 4)
     pygame.draw.polygon(screen, FLAG, [(x, y - height), (x + 32, y - height + 14), (x, y - height + 28)])
 
+#Small card for a player's hand: the picture with its name along the bottom
+#Cards are saved, so each one is only painted once per size
+@lru_cache(maxsize=None)
+def make_small_card(card, size):
+    color = BUFF if CARD_INFO[card].kind == "buff" else NERF
+    small = pygame.Surface(size, pygame.SRCALPHA)
+    rect = small.get_rect()
+    draw_box(small, rect, color, 10)
+
+    # Painted at full size first, so the simple drawings shrink properly too
+    picture = pygame.Surface((280, 170), pygame.SRCALPHA)
+    draw_card_art(picture, card, picture.get_rect())
+    small.blit(pygame.transform.smoothscale(picture, rect.inflate(-6, -6).size), (3, 3))
+
+    strip = pygame.Rect(0, 0, rect.width, 26 if rect.height > 80 else 19)
+    strip.bottom = rect.bottom
+    draw_box(small, strip, color, 9)
+    draw_text(small, card_name(card), 16 if rect.height > 80 else 12, CREAM, center=strip.center, max_width=rect.width - 10)
+    return small
+
 #Draws around the middle of the rectangle
 def draw_card_art(screen, card, rect):
-    pygame.draw.rect(screen, SEA, rect, border_radius=8)
+    image = load_card_image(card, rect.size)
+    if image:
+        screen.blit(image, rect)
+        return
+
+    # Light sea for buffs, dark night for nerfs
+    pygame.draw.rect(screen, SEA if CARD_INFO[card].kind == "buff" else NIGHT, rect, border_radius=8)
     x, y = rect.center
 
     match card:

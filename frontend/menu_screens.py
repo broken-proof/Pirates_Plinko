@@ -7,7 +7,7 @@ from backend.player import Card
 from frontend.card_art import draw_card_art
 from frontend.card_info import CARD_INFO
 from frontend.card_popup import CardPopup
-from frontend.shapes import draw_box, draw_button, make_coin
+from frontend.shapes import draw_box, draw_button, make_coin, mix
 from frontend.story_art import ART_SIZE, make_story_art
 from frontend.text import draw_text, get_font
 
@@ -31,7 +31,7 @@ RULES = [
 
 NOTES = [
     "Flags multiply a barrel's gold: 1 flag x2, 2 flags x2.5, 3 flags x3 and 4 flags x3.5.",
-    "Green chests give buffs and red chests give nerfs. A flagged chest gives 2 cards instead of 1.",
+    "Teal chests give buffs and red chests give nerfs. A flagged chest gives 2 cards instead of 1.",
     "You can hold 3 cards. Each captain gets 8 drops, and the most gold wins.",
 ]
 
@@ -294,7 +294,7 @@ class HowToPlayScreen(MenuScreen):
             color = BUFF if info.kind == "buff" else NERF
             if rect.collidepoint(self.mouse) and not self.open_card:
                 rect = rect.move(0, -4)
-            draw_box(screen, rect, CREAM, 12, color, 4, shadow=True)
+            draw_box(screen, rect, mix(CREAM, color, CARD_TINT), 12, color, 4, shadow=True)
             screen.blit(self.pictures[card], (rect.x + 10, rect.y + 12))
             draw_text(screen, card_name(card), 24, DARK, center=(rect.centerx, rect.y + 116), title=True, max_width=125)
             draw_text(screen, info.tier, 14, color, center=(rect.centerx, rect.y + 144))

@@ -25,7 +25,7 @@ def paint_ship(surface, x, y):
 def paint_monsters(surface):
     # Sky gets warmer towards the sea
     for y in range(0, 160, 4):
-        pygame.draw.rect(surface, mix((112, 164, 176), (244, 206, 150), y / 160), big(0, y, 560, 4))
+        pygame.draw.rect(surface, mix((140, 196, 200), (247, 214, 176), y / 160), big(0, y, 560, 4))
     pygame.draw.circle(surface, (255, 236, 180), big(500, 44), 22 * SCALE)
     for x, y in [(70, 40), (300, 28)]:
         for dx, dy, radius in [(-20, 4, 11), (0, 0, 16), (21, 4, 12)]:

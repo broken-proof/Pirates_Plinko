@@ -2,7 +2,7 @@ import pygame
 
 from config import *
 from backend.game import HAND_LIMIT, TOTAL_TURNS, card_name
-from frontend.card_info import CARD_INFO
+from frontend.card_art import make_small_card
 from frontend.shapes import draw_box, draw_button, make_coin, mix
 from frontend.text import draw_text, get_font
 
@@ -28,7 +28,12 @@ class Hud:
         for hand in (player.buffs, player.nerfs):
             for card, amount in hand.items():
                 cards += [card] * amount
-        return [(card, pygame.Rect(panel.x + 14, panel.y + 125 + i * 54, panel.width - 28, 46))
+
+        # One column normally, two smaller ones when there are too many cards
+        columns = 1 if len(cards) <= HAND_LIMIT else 2
+        width, height = CARD_SIZE if columns == 1 else SMALL_CARD_SIZE
+        left = panel.centerx - (columns * (width + 9) - 9) // 2
+        return [(card, pygame.Rect(left + i % columns * (width + 9), panel.y + 116 + i // columns * (height + 9), width, height))
                 for i, card in enumerate(cards)]
 
     #Returns the clicked card if it belongs to this player
@@ -39,9 +44,10 @@ class Hud:
                 return card
         return None
 
-    #The "?" on the right side of a card
+    #The "?" in the top corner of a card
     def info_rect(self, card_rect):
-        return pygame.Rect(card_rect.right - 35, card_rect.centery - 13, 26, 26)
+        size = 26 if card_rect.height > 80 else 20
+        return pygame.Rect(card_rect.right - size - 6, card_rect.y + 6, size, size)
 
     #Returns the card whose "?" was clicked, from either player
     def info_at(self, pos, game):
@@ -99,7 +105,7 @@ class Hud:
         screen.blit(self.coin, self.coin.get_rect(center=(panel.centerx - 34, panel.y + 70)))
         coins = self.shown_coins[0 if player is game.player1 else 1]
         draw_text(screen, int(coins), 28, GOLD, left=(panel.centerx - 12, panel.y + 70))
-        draw_text(screen, f"Cards {game.hand_size(player)} / {HAND_LIMIT}", 14, MUTED, center=(panel.centerx, panel.y + 104))
+        draw_text(screen, f"Cards {game.hand_size(player)} / {HAND_LIMIT}", 14, MUTED, center=(panel.centerx, panel.y + 98))
 
         for card, rect in self.card_rects(player, panel):
             is_usable = card in usable
@@ -109,27 +115,19 @@ class Hud:
         # Card this player used this turn
         used = game.buff if player is game.dropper else game.nerf
         if used:
-            draw_text(screen, f"Played {card_name(used)}", 15, GOLD, center=(panel.centerx, panel.bottom - 20))
+            draw_text(screen, f"Played {card_name(used)}", 15, GOLD, center=(panel.centerx, panel.bottom - 14))
 
     #Cards that can't be used right now are faded
     def draw_card(self, screen, card, rect, is_usable, is_hovered):
-        info = CARD_INFO[card]
-        color = BUFF if info.kind == "buff" else NERF
-        paper, ink = PARCHMENT, DARK
-        if not is_usable:
-            color = mix(color, PANEL, 0.45)
-            paper, ink = mix(PARCHMENT, PANEL, 0.68), MUTED
         if is_hovered:
-            rect = rect.move(0, -3)
+            rect = rect.move(0, -4)
 
-        # The coloured box shows on the left as a stripe
-        draw_box(screen, rect, color, 9, shadow=is_usable)
-        draw_box(screen, (rect.x + 10, rect.y, rect.width - 10, rect.height), paper, 7)
+        small = make_small_card(card, rect.size)
+        small.set_alpha(255 if is_usable else 165)
         if is_usable:
-            draw_box(screen, rect, None, 9, GOLD, 2)
-        draw_text(screen, card_name(card), 16, ink, left=(rect.x + 20, rect.y + 16))
-        draw_text(screen, f"{info.tier} {info.kind}", 12, color if is_usable else MUTED, left=(rect.x + 20, rect.y + 34))
+            draw_box(screen, rect.inflate(6, 6), GOLD, 13, shadow=True)
+        screen.blit(small, rect)
 
         button = self.info_rect(rect)
-        draw_box(screen, button, BRASS if is_usable else mix(BRASS, PANEL, 0.3), 13)
-        draw_text(screen, "?", 17, DARK, center=button.center)
+        draw_box(screen, button, PARCHMENT if is_usable else mix(PARCHMENT, PANEL, 0.5), button.width // 2, DARK, 1)
+        draw_text(screen, "?", button.width - 8, DARK, center=button.center)
