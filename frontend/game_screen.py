@@ -23,6 +23,7 @@ class GameScreen:
         self.clear_aim()
         self.pending_nerf = None # Nerf waiting for a barrel, flag or direction
         self.coins = [] # Coin animations for this turn
+        self.coin_air_channels = {}
         self.recap = None # Turn recap, once the coins have landed
         self.open_card = None # Card shown large on screen
 
@@ -40,7 +41,17 @@ class GameScreen:
     def update(self, dt, mouse):
         self.mouse = mouse
         for coin in self.coins:
-            coin.update(dt)
+            started, landing_sound_due, landed = coin.update(dt)
+            if started:
+                channel = self.app.coin_in_air_sound.play(loops=-1, fade_ms=50)
+                if channel is not None:
+                    self.coin_air_channels[coin] = channel
+            if landing_sound_due:
+                self.app.coin_land_sound.play()
+            if landed:
+                channel = self.coin_air_channels.pop(coin, None)
+                if channel is not None:
+                    channel.fadeout(120)
         self.board_view.update(dt)
         self.hud.update(dt, self.game)
 
@@ -200,6 +211,7 @@ class GameScreen:
             case Phase.BUFF:
                 card = self.hud.card_at(pos, self.game, self.game.dropper)
                 if card in self.usable_cards():
+                    self.app.button_press_sound.play()
                     self.game.play_buff(card)
             case Phase.AIM:
                 self.click_aim(pos)
@@ -208,6 +220,7 @@ class GameScreen:
             case Phase.DISCARD:
                 card = self.hud.card_at(pos, self.game, self.game.over_limit())
                 if card:
+                    self.app.button_press_sound.play()
                     self.game.discard(card)
                     self.next_turn()
             case Phase.COLLECT:
@@ -218,8 +231,13 @@ class GameScreen:
         barrel = self.board_view.barrel_at(pos)
         if self.open_card is None and self.game.phase == Phase.AIM and barrel in self.flags:
             self.flags.remove(barrel)
+            self.app.flag_remove_sound.play()
 
     def click_button(self, button):
+        if button == "Clear" and self.flags:
+            self.app.flag_remove_sound.play()
+        else:
+            self.app.button_press_sound.play()
         match button:
             case "Skip":
                 if self.game.phase == Phase.BUFF:
@@ -236,6 +254,7 @@ class GameScreen:
             case "Cancel":
                 self.pending_nerf = None
             case "Drop":
+                self.app.coin_drop_sound.play()
                 self.drop_coins()
 
     #The first click shows every line, then Continue pays out
@@ -245,6 +264,7 @@ class GameScreen:
         if not self.recap.is_done():
             self.recap.finish()
         elif self.recap.continue_rect.collidepoint(pos):
+            self.app.button_press_sound.play()
             self.game.finish_drop()
             self.recap = None
             self.next_turn()
@@ -260,21 +280,27 @@ class GameScreen:
         spot = self.board_view.spot_at(pos)
         barrel = self.board_view.barrel_at(pos)
         if spot:
+            self.app.button_press_sound.play()
             self.spot = spot
         elif barrel and len(self.flags) < self.game.flags_allowed():
+            self.app.flag_place_sound.play()
             self.flags.append(barrel)
 
     def click_nerf(self, pos):
         barrel = self.board_view.barrel_at(pos)
         if self.pending_nerf == Card.LIGHTNING_STRIKE and barrel:
+            self.app.button_press_sound.play()
             self.play_pending(barrel)
         elif self.pending_nerf == Card.CHOP_CHOP and barrel in self.game.flags:
+            self.app.button_press_sound.play()
             self.play_pending(barrel)
         elif self.pending_nerf is None:
             card = self.hud.card_at(pos, self.game, self.game.nerfer)
             if card in (Card.LIGHTNING_STRIKE, Card.CHOP_CHOP, Card.CURRENT):
+                self.app.button_press_sound.play()
                 self.pending_nerf = card
             elif card in self.game.nerfer.nerfs:
+                self.app.button_press_sound.play()
                 self.game.play_nerf(card)
 
     #The card is only used up once its choice is made

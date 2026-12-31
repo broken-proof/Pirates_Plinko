@@ -51,6 +51,7 @@ class MenuScreen:
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             for label, rect, _ in self.buttons:
                 if rect.collidepoint(event.pos):
+                    self.app.button_press_sound.play()
                     self.press(label)
                     return
             self.click(event.pos)
@@ -308,9 +309,48 @@ class PauseScreen(MenuScreen):
         self.match = match
         self.shade = pygame.Surface(WINDOW_SIZE, pygame.SRCALPHA)
         self.shade.fill((0, 0, 0, 150))
-        self.add_button("Resume", (CENTER, 316), True, 220)
-        self.add_button("How to Play", (CENTER, 380), width=220)
-        self.add_button("Main Menu", (CENTER, 444), width=220)
+        self.music_slider = pygame.Rect(CENTER - 140, 324, 280, 10)
+        self.sfx_slider = pygame.Rect(CENTER - 140, 392, 280, 10)
+        self.sliders = {"music": self.music_slider, "sfx": self.sfx_slider}
+        self.dragging_volume = None
+        self.add_button("Resume", (CENTER, 252), True, 220)
+        self.add_button("How to Play", (CENTER, 474), width=220)
+        self.add_button("Main Menu", (CENTER, 534), width=220)
+
+    def handle_event(self, event):
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for name, rect in self.sliders.items():
+                if rect.inflate(0, 26).collidepoint(event.pos):
+                    self.dragging_volume = name
+                    self.change_volume(name, event.pos[0])
+                    return
+        elif event.type == pygame.MOUSEMOTION and self.dragging_volume:
+            self.change_volume(self.dragging_volume, event.pos[0])
+            return
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1 and self.dragging_volume:
+            self.dragging_volume = None
+            return
+        super().handle_event(event)
+
+    def change_volume(self, name, x):
+        slider = self.sliders[name]
+        volume = (x - slider.left) / slider.width
+        if name == "music":
+            self.app.set_music_volume(volume)
+        else:
+            self.app.set_sfx_volume(volume)
+
+    def draw_volume_slider(self, screen, name, label, rect, y):
+        volume = self.app.music_volume if name == "music" else self.app.sfx_volume
+        draw_text(screen, f"{label}  {round(volume * 100)}%", 18, DARK, center=(CENTER, y))
+        pygame.draw.rect(screen, WOOD_DARK, rect, border_radius=5)
+        filled = rect.copy()
+        filled.width = round(rect.width * volume)
+        if filled.width:
+            pygame.draw.rect(screen, GOLD, filled, border_radius=5)
+        thumb_x = round(rect.left + rect.width * volume)
+        pygame.draw.circle(screen, BRASS, (thumb_x, rect.centery), 11)
+        pygame.draw.circle(screen, CREAM, (thumb_x, rect.centery), 7)
 
     def press(self, label):
         match label:
@@ -324,11 +364,13 @@ class PauseScreen(MenuScreen):
     def draw(self, screen):
         self.match.draw(screen)
         screen.blit(self.shade, (0, 0))
-        panel = pygame.Rect(0, 200, 380, 310)
+        panel = pygame.Rect(0, 145, 460, 445)
         panel.centerx = CENTER
         draw_box(screen, panel, PARCHMENT, 20, BRASS, 4, shadow=True)
-        draw_text(screen, "Paused", 46, DARK, center=(CENTER, 248), title=True)
+        draw_text(screen, "Paused", 46, DARK, center=(CENTER, 190), title=True)
         self.draw_buttons(screen)
+        self.draw_volume_slider(screen, "music", "Music", self.music_slider, 301)
+        self.draw_volume_slider(screen, "sfx", "Sound Effects", self.sfx_slider, 369)
 
 
 class EndScreen(MenuScreen):

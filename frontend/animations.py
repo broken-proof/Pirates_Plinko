@@ -1,5 +1,7 @@
 from config import *
 
+LANDING_SOUND_LEAD = 0.1 # Compensates for audio playback latency
+
 #Moves one coin along a list of points: drop spot, 4 pegs, barrel
 class CoinAnimation:
     def __init__(self, points, delay=0):
@@ -8,7 +10,14 @@ class CoinAnimation:
 
     #dt is the seconds since the last frame, so speed doesn't depend on FPS
     def update(self, dt):
+        previous_time = self.time
         self.time += dt
+        started = previous_time <= 0 < self.time
+        landing_time = (len(self.points) - 1) * COIN_STEP_TIME
+        landing_sound_time = landing_time - LANDING_SOUND_LEAD
+        landing_sound_due = previous_time < landing_sound_time <= self.time
+        landed = previous_time < landing_time <= self.time
+        return started, landing_sound_due, landed
 
     def is_done(self):
         return self.time >= (len(self.points) - 1) * COIN_STEP_TIME
