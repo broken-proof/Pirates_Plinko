@@ -2,12 +2,12 @@
 import pygame
 
 from config import *
-from backend.game import card_name
+from backend.game import WIN_COINS, card_name
 from backend.player import Card
 from frontend.card_art import draw_card_art
 from frontend.card_info import CARD_INFO
 from frontend.card_popup import CardPopup
-from frontend.shapes import draw_box, draw_button, make_coin, mix
+from frontend.shapes import draw_box, draw_button, draw_settings_button, make_coin, mix
 from frontend.story_art import ART_SIZE, make_story_art
 from frontend.text import draw_text, get_font
 
@@ -32,7 +32,8 @@ RULES = [
 NOTES = [
     "Flags multiply a barrel's gold: 1 flag x2, 2 flags x2.5, 3 flags x3 and 4 flags x3.5.",
     "Teal chests give buffs and red chests give nerfs. A flagged chest gives 2 cards instead of 1.",
-    "You can hold 3 cards. Each captain gets 8 drops, and the most gold wins.",
+    f"You can hold 3 cards. The first captain to reach {WIN_COINS} coins wins.",
+    "If the captain who went first gets there, the other gets one last turn. Then the most coins wins.",
 ]
 
 #Shared by every menu: buttons, mouse and background
@@ -49,12 +50,18 @@ class MenuScreen:
 
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if pygame.Rect(SETTINGS_RECT).collidepoint(event.pos):
+                self.click_settings()
+                return
             for label, rect, _ in self.buttons:
                 if rect.collidepoint(event.pos):
                     self.app.button_press_sound.play()
                     self.press(label)
                     return
             self.click(event.pos)
+
+    def click_settings(self):
+        self.app.show_settings()
 
     #What each button does
     def press(self, label):
@@ -71,6 +78,7 @@ class MenuScreen:
         self.app.cabin.draw(screen)
         for panel in PANEL_RECTS:
             self.app.cabin.draw_lantern(screen, panel[0] + panel[2] // 2, True)
+        draw_settings_button(screen, self.mouse)
 
     def draw_buttons(self, screen):
         for label, rect, is_main in self.buttons:
@@ -285,7 +293,7 @@ class HowToPlayScreen(MenuScreen):
             draw_text(screen, text, 18, DARK, left=(left + 140, y))
         pygame.draw.line(screen, BRASS, (left, 412), (self.rect.right - 60, 412), 2)
         for i, note in enumerate(NOTES):
-            draw_text(screen, note, 18, DARK, left=(left, 450 + i * 42))
+            draw_text(screen, note, 18, DARK, left=(left, 444 + i * 34))
 
     def draw_cards(self, screen):
         draw_text(screen, "Card Guide", 44, DARK, center=(CENTER, 118), title=True)
@@ -302,20 +310,30 @@ class HowToPlayScreen(MenuScreen):
             draw_text(screen, info.kind.title(), 14, color, center=(rect.centerx, rect.y + 163))
 
 
-#Small menu over the match
-class PauseScreen(MenuScreen):
-    def __init__(self, app, match):
+#Small menu over any screen, back is the screen it was opened from
+class SettingsScreen(MenuScreen):
+    def __init__(self, app, back, in_match):
         super().__init__(app)
-        self.match = match
+        self.back = back
         self.shade = pygame.Surface(WINDOW_SIZE, pygame.SRCALPHA)
         self.shade.fill((0, 0, 0, 150))
         self.music_slider = pygame.Rect(CENTER - 140, 324, 280, 10)
         self.sfx_slider = pygame.Rect(CENTER - 140, 392, 280, 10)
         self.sliders = {"music": self.music_slider, "sfx": self.sfx_slider}
         self.dragging_volume = None
-        self.add_button("Resume", (CENTER, 252), True, 220)
-        self.add_button("How to Play", (CENTER, 474), width=220)
-        self.add_button("Main Menu", (CENTER, 534), width=220)
+        self.add_button("Resume" if in_match else "Close", (CENTER, 252), True, 220)
+        # The title screen already has its own buttons
+        if in_match:
+            self.add_button("How to Play", (CENTER, 474), width=220)
+            self.add_button("Main Menu", (CENTER, 534), width=220)
+        elif not isinstance(back, TitleScreen):
+            self.add_button("Main Menu", (CENTER, 474), width=220)
+        self.panel = pygame.Rect(0, 145, 460, 265 + 60 * len(self.buttons))
+        self.panel.centerx = CENTER
+
+    #Clicking the gear again closes the menu
+    def click_settings(self):
+        self.press("Close")
 
     def handle_event(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -354,20 +372,19 @@ class PauseScreen(MenuScreen):
 
     def press(self, label):
         match label:
-            case "Resume":
-                self.app.show(self.match)
+            case "Resume" | "Close":
+                self.app.show(self.back)
             case "How to Play":
                 self.app.show_how_to_play()
             case "Main Menu":
                 self.app.show_title()
 
     def draw(self, screen):
-        self.match.draw(screen)
+        self.back.draw(screen)
         screen.blit(self.shade, (0, 0))
-        panel = pygame.Rect(0, 145, 460, 445)
-        panel.centerx = CENTER
-        draw_box(screen, panel, PARCHMENT, 20, BRASS, 4, shadow=True)
-        draw_text(screen, "Paused", 46, DARK, center=(CENTER, 190), title=True)
+        draw_settings_button(screen, self.mouse)
+        draw_box(screen, self.panel, PARCHMENT, 20, BRASS, 4, shadow=True)
+        draw_text(screen, "Settings", 46, DARK, center=(CENTER, 190), title=True)
         self.draw_buttons(screen)
         self.draw_volume_slider(screen, "music", "Music", self.music_slider, 301)
         self.draw_volume_slider(screen, "sfx", "Sound Effects", self.sfx_slider, 369)

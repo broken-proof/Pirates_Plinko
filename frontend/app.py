@@ -6,7 +6,7 @@ from config import *
 from frontend.cabin import Cabin
 from frontend.game_screen import GameScreen
 from frontend.menu_screens import (EndScreen, HowToPlayScreen, NamesScreen,
-                                   PauseScreen, StoryScreen, TitleScreen)
+                                   SettingsScreen, StoryScreen, TitleScreen)
 
 MUSIC_FADE_MS = 500
 
@@ -102,8 +102,10 @@ class App:
     def show_how_to_play(self):
         self.show(HowToPlayScreen(self, self.screen))
 
-    def show_pause(self):
-        self.show(PauseScreen(self, self.screen))
+    #Also pauses the match, since only the shown screen updates
+    def show_settings(self):
+        self.button_press_sound.play()
+        self.show(SettingsScreen(self, self.screen, isinstance(self.screen, GameScreen)))
 
     def show_end(self):
         self.show(EndScreen(self, self.screen.game))

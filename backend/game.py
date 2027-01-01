@@ -7,7 +7,7 @@ import random
 from backend.board import Board, DropResult
 from backend.player import Card, Player
 
-TOTAL_TURNS = 16
+WIN_COINS = 200 # First player to reach this wins
 HAND_LIMIT = 3
 
 #What the game is waiting for
@@ -49,6 +49,7 @@ class Game:
         self.board = Board()
         self.turn = 1 # Player dropping (1 or 2)
         self.turns_played = 0
+        self.last_chance = False # True when player 2 gets one final turn
         self.used_cards = [] # (player, card)
         self.best_drop = [0, 0] # Most coins each player got in one turn
         self.start_turn()
@@ -234,21 +235,25 @@ class Game:
         self.over_limit().use_card(card)
         self.end_turn()
 
-    #Waits for discards, then swaps players
+    #Ends the game at 200 coins, otherwise waits for discards and swaps players
     def end_turn(self):
+        if max(self.player1.coins, self.player2.coins) >= WIN_COINS:
+            # Player 1 goes first, so player 2 is owed one more turn unless already ahead
+            self.last_chance = self.turn == 1 and self.player1.coins >= self.player2.coins
+            if not self.last_chance:
+                self.phase = Phase.GAME_OVER
+                return
+
         if self.over_limit():
             self.phase = Phase.DISCARD
             return
 
         self.turns_played += 1
-        if self.turns_played == TOTAL_TURNS:
-            self.phase = Phase.GAME_OVER
-            return
-
         self.turn = 3 - self.turn
         self.start_turn()
 
-    #Returns the winning player, None for a draw
+    #Returns the player with the most coins, None for a draw
+    #Hijack can push both players past 200 on the same turn
     def winner(self):
         if self.player1.coins == self.player2.coins:
             return None

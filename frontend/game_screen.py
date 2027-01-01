@@ -6,7 +6,7 @@ from backend.player import Card
 from frontend.animations import CoinAnimation
 from frontend.board_view import BoardView
 from frontend.card_popup import CardPopup
-from frontend.hud import Hud, MENU_RECT
+from frontend.hud import Hud
 from frontend.turn_recap import TurnRecap
 
 #The match itself, turns clicks into game moves
@@ -198,8 +198,8 @@ class GameScreen:
         if self.open_card:
             return
 
-        if MENU_RECT.collidepoint(pos):
-            self.app.show_pause()
+        if pygame.Rect(SETTINGS_RECT).collidepoint(pos):
+            self.app.show_settings()
             return
 
         button = self.hud.button_at(pos, self.buttons())

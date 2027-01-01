@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pirate's Plinko: Game Guide</title>
+<style>
+  @font-face { font-family: "Pirata One"; src: url("frontend/assets/fonts/PirataOne-Regular.ttf"); }
+  @font-face { font-family: "Varela Round"; src: url("frontend/assets/fonts/VarelaRound-Regular.ttf"); }
+  :root {
+    --wall: #2f252b; --parchment: #f5e7d2; --cream: #fdf2e2; --dark: #322224;
+    --wood: #80503e; --brass: #c88e5e; --gold: #f3c068; --buff: #2e7682; --nerf: #a83a37;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; background: var(--wall); color: var(--dark);
+         font: 17px/1.55 "Varela Round", "Trebuchet MS", sans-serif; }
+  main { max-width: 960px; margin: auto; padding: 40px clamp(18px, 5vw, 56px); background: var(--parchment);
+         border: 4px solid var(--brass); border-radius: 20px; }
+  h1, h2 { font-family: "Pirata One", Georgia, serif; font-weight: 400; line-height: 1.1; }
+  h1 { margin: 0 0 12px; font-size: clamp(44px, 8vw, 68px); }
+  h2 { margin: 44px 0 12px; font-size: 36px; }
+  h3 { margin: 28px 0 12px; font-size: 19px; }
+  p { max-width: 68ch; margin: 0 0 12px; }
+  li { max-width: 68ch; margin-bottom: 8px; }
+  .buff { color: var(--buff); } .nerf { color: var(--nerf); }
+
+  .scroll { overflow-x: auto; }
+  .board { display: grid; grid-template-columns: repeat(9, minmax(68px, 1fr)); gap: 6px; min-width: 660px; text-align: center; }
+  .barrel { padding: 8px 4px; border-radius: 12px 12px 4px 4px; color: #fff; background: var(--wood); font-size: 13px; line-height: 1.35; }
+  .barrel b { display: block; font-size: 26px; font-weight: 400; }
+  .barrel.b { background: var(--buff); } .barrel.n { background: var(--nerf); }
+
+  table { border-collapse: collapse; }
+  th, td { padding: 7px 18px 7px 0; border-bottom: 1px solid var(--brass); text-align: left; font-variant-numeric: tabular-nums; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .card { overflow: hidden; background: var(--cream); border: 3px solid var(--buff); border-radius: 12px; }
+  .card.n { border-color: var(--nerf); }
+  .card img { display: block; width: 100%; aspect-ratio: 560 / 340; object-fit: cover; }
+  .card div { padding: 10px 14px 14px; font-size: 15px; line-height: 1.45; }
+  .card strong { display: block; font-size: 17px; }
+  .card small { display: block; margin-bottom: 6px; font-size: 13px; color: var(--buff); }
+  .card.n small { color: var(--nerf); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pirate's Plinko</h1>
+  <p>A two-player game of luck and sabotage, played on one computer. Players take turns dropping a coin down a peg board, betting on where it will land, and playing cards to help themselves or spoil the other player's drop.</p>
+  <p><strong>The first player to reach 200 coins wins.</strong> If the player who went first gets there, the other player gets one last turn to catch up.</p>
+
+  <h2>How a turn works</h2>
+  <p>One player drops and the other gets a chance to interfere. They swap roles after every turn.</p>
+  <ol>
+    <li><strong class="buff">Buff:</strong> the dropper may play one buff card.</li>
+    <li><strong>Aim:</strong> the dropper picks a drop spot from 1 to 5, then plants 3 flags on barrels. Several flags can go on the same barrel.</li>
+    <li><strong class="nerf">Nerf:</strong> the opponent sees the aim and may play one nerf card.</li>
+    <li><strong>Drop:</strong> the coin bounces off 4 rows of pegs and lands in a barrel.</li>
+    <li><strong>Collect:</strong> the dropper takes the coins and any cards they won.</li>
+    <li><strong>Discard:</strong> anyone holding more than 3 cards discards down to 3.</li>
+  </ol>
+  <p>Both card steps are optional. They're skipped automatically if the player has no card to play.</p>
+
+  <h2>The board</h2>
+  <p>The middle barrels pay the most coins. The chests on each side pay less, but also give a card.</p>
+  <div class="scroll">
+    <div class="board">
+      <div class="barrel b">1<b>2</b>Legendary buff</div>
+      <div class="barrel b">2<b>4</b>Rare<br>buff</div>
+      <div class="barrel b">3<b>6</b>Common buff</div>
+      <div class="barrel">4<b>10</b>Gold<br>only</div>
+      <div class="barrel">5<b>10</b>Gold<br>only</div>
+      <div class="barrel">6<b>10</b>Gold<br>only</div>
+      <div class="barrel n">7<b>6</b>Common nerf</div>
+      <div class="barrel n">8<b>4</b>Rare<br>nerf</div>
+      <div class="barrel n">9<b>2</b>Legendary nerf</div>
+    </div>
+  </div>
+
+  <h3>Where the coin can land</h3>
+  <p>At each row, the coin has an equal chance of going left or right. From any spot it can reach 5 barrels, starting with the one that has the same number. Dropping from spot 3, for example:</p>
+  <table>
+    <tr><th>Barrel</th><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td></tr>
+    <tr><th>Chance</th><td>1/16</td><td>4/16</td><td>6/16</td><td>4/16</td><td>1/16</td></tr>
+  </table>
+
+  <h3>What flags do</h3>
+  <p>Flags multiply the coins from the barrel they're on. A flagged chest also gives 2 cards instead of 1.</p>
+  <table>
+    <tr><th>Flags on the barrel</th><td>0</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+    <tr><th>Coins</th><td>x1</td><td>x2</td><td>x2.5</td><td>x3</td><td>x3.5</td></tr>
+  </table>
+  <p style="margin-top:12px">So 2 flags on barrel 5 turn 10 coins into 25. Flags on barrels the coin misses do nothing.</p>
+
+  <h2>The cards</h2>
+  <p>There are 12 cards, and each one is used up when played. A chest picks at random between the two cards of its type and rarity. Both players can always see each other's hands.</p>
+
+  <h3 class="buff">Buffs: help your own drop</h3>
+  <div class="cards">
+    <div class="card"><img src="frontend/assets/cards/Safety Net.png" alt=""><div><strong>Safety Net</strong><small>Common</small>Get 3 extra coins if you land on a barrel you didn't flag.</div></div>
+    <div class="card"><img src="frontend/assets/cards/Fourth Flag.png" alt=""><div><strong>Fourth Flag</strong><small>Common</small>Plant 4 flags instead of 3.</div></div>
+    <div class="card"><img src="frontend/assets/cards/Armoured Ship.png" alt=""><div><strong>Armoured Ship</strong><small>Rare</small>Your opponent can't play a nerf this turn.</div></div>
+    <div class="card"><img src="frontend/assets/cards/Rum.png" alt=""><div><strong>Rum</strong><small>Rare</small>Flags pay one level higher: 1 flag gives x2.5, 2 give x3, and 3 give x3.5.</div></div>
+    <div class="card"><img src="frontend/assets/cards/DoubleCoin.png" alt=""><div><strong>Double Coin</strong><small>Legendary</small>Drop two coins and collect both.</div></div>
+    <div class="card"><img src="frontend/assets/cards/Second Chance.png" alt=""><div><strong>Second Chance</strong><small>Legendary</small>Drop twice and keep the one worth more coins.</div></div>
+  </div>
+
+  <h3 class="nerf">Nerfs: spoil your opponent's drop</h3>
+  <div class="cards">
+    <div class="card n"><img src="frontend/assets/cards/Barnacles.png" alt=""><div><strong>Barnacles</strong><small>Common</small>They lose 3 coins from the drop if they land on a flagged barrel.</div></div>
+    <div class="card n"><img src="frontend/assets/cards/ChopChop.png" alt=""><div><strong>Chop Chop</strong><small>Common</small>Remove one of their flags.</div></div>
+    <div class="card n"><img src="frontend/assets/cards/Currents.png" alt=""><div><strong>Current</strong><small>Rare</small>Push all their flags one barrel left or right.</div></div>
+    <div class="card n"><img src="frontend/assets/cards/Lightning.png" alt=""><div><strong>Lightning Strike</strong><small>Rare</small>Pick a barrel. If they land there, they lose half the coins and cards they won.</div></div>
+    <div class="card n"><img src="frontend/assets/cards/Hijack.png" alt=""><div><strong>Hijack</strong><small>Legendary</small>Steal half the coins and cards they win.</div></div>
+    <div class="card n"><img src="frontend/assets/cards/Whirlpool.png" alt=""><div><strong>Whirlpool</strong><small>Legendary</small>Their drop spot becomes random. Their flags stay put.</div></div>
+  </div>
+
+  <h2>Finer points</h2>
+  <ul>
+    <li>Halves are rounded down. If Hijack or Lightning Strike hits a drop that won a single card, that card is lost.</li>
+    <li>With Double Coin, Barnacles, Lightning Strike and Hijack only affect the first coin.</li>
+    <li>With Second Chance, the better drop is chosen before those three nerfs apply.</li>
+    <li>Current can't push a flag off the board. A flag at the edge stays where it is.</li>
+    <li><strong>Last chance:</strong> if the player who went first reaches 200, the other player takes one final turn, and both players can still use cards. Then the most coins wins. Equal coins is a draw.</li>
+    <li>If the player who went second reaches 200, the game ends right away, because both players have had the same number of turns. It also ends right away if they pass 200 and take the lead by using Hijack.</li>
+  </ul>
+</main>
+</body>
+</html>

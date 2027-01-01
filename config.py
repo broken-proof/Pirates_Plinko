@@ -27,6 +27,7 @@ BOARD_RECT = (275, 90, 730, 480)
 PANEL_RECTS = [(20, 90, 235, 480), (1025, 90, 235, 480)] # Player 1, Player 2
 CARD_SIZE = (168, 104) # Up to 3 cards in a hand
 SMALL_CARD_SIZE = (102, 64) # Two columns, when a player has to discard
+SETTINGS_RECT = (1212, 16, 48, 48) # Same corner on every screen
 BARREL_SPACING = 78
 SPOT_Y = 140
 PEG_TOP = 190

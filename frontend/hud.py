@@ -1,13 +1,12 @@
 import pygame
 
 from config import *
-from backend.game import HAND_LIMIT, TOTAL_TURNS, card_name
+from backend.game import HAND_LIMIT, WIN_COINS, card_name
 from frontend.card_art import make_small_card
-from frontend.shapes import draw_box, draw_button, make_coin, mix
+from frontend.shapes import draw_box, draw_button, draw_settings_button, make_coin, mix
 from frontend.text import draw_text, get_font
 
 SIGN_RECT = pygame.Rect(275, 10, 730, 68)
-MENU_RECT = pygame.Rect(280, 676, 84, 32)
 MAIN_BUTTONS = ("Confirm", "Drop", "Left", "Right")
 
 #Draws everything around the board: players, cards, notices and buttons
@@ -72,9 +71,13 @@ class Hud:
     #Mouse is None when nothing should react to it
     def draw(self, screen, game, active, usable, prompt, labels, notice, hint, mouse):
         center = WINDOW_SIZE[0] // 2
-        turn = min(game.turns_played + 1, TOTAL_TURNS)
         draw_box(screen, SIGN_RECT, WOOD_DARK, 14, BRASS, 2, shadow=True)
-        draw_text(screen, f"Turn {turn} of {TOTAL_TURNS}", 14, MUTED, center=(center, SIGN_RECT.y + 16))
+        goal, color = f"Turn {game.turns_played + 1}: first to {WIN_COINS} coins wins", MUTED
+        if game.last_chance:
+            needed = game.player1.coins - game.player2.coins + 1
+            goal = f"Last chance! {game.player_name(game.player2)} needs {needed} coin{'s' if needed > 1 else ''} to win"
+            color = GOLD
+        draw_text(screen, goal, 14, color, center=(center, SIGN_RECT.y + 16))
         draw_text(screen, prompt, 25, CREAM, center=(center, SIGN_RECT.y + 43), max_width=SIGN_RECT.width - 40)
 
         for player, panel in zip((game.player1, game.player2), self.panels):
@@ -89,8 +92,7 @@ class Hud:
         elif hint:
             draw_text(screen, hint, 16, MUTED, center=(center, 618))
 
-        menu = draw_button(screen, MENU_RECT, mouse is not None and MENU_RECT.collidepoint(mouse), False)
-        draw_text(screen, "Menu", 16, DARK, center=menu.center)
+        draw_settings_button(screen, mouse)
 
         for label, rect in self.button_rects(labels):
             is_hovered = mouse is not None and rect.collidepoint(mouse)
@@ -102,9 +104,14 @@ class Hud:
         self.cabin.draw_lantern(screen, panel.centerx, is_active)
 
         draw_text(screen, game.player_name(player), 36, CREAM, center=(panel.centerx, panel.y + 32), title=True, max_width=panel.width - 30)
-        screen.blit(self.coin, self.coin.get_rect(center=(panel.centerx - 34, panel.y + 70)))
-        coins = self.shown_coins[0 if player is game.player1 else 1]
-        draw_text(screen, int(coins), 28, GOLD, left=(panel.centerx - 12, panel.y + 70))
+        # Coin, score and goal, centred together
+        coins = str(int(self.shown_coins[0 if player is game.player1 else 1]))
+        goal = f"/ {WIN_COINS}"
+        coins_width = get_font(28).size(coins)[0]
+        left = panel.centerx - (34 + coins_width + 8 + get_font(16).size(goal)[0]) // 2
+        screen.blit(self.coin, self.coin.get_rect(midleft=(left, panel.y + 70)))
+        draw_text(screen, coins, 28, GOLD, left=(left + 34, panel.y + 70))
+        draw_text(screen, goal, 16, MUTED, left=(left + 42 + coins_width, panel.y + 72))
         draw_text(screen, f"Cards {game.hand_size(player)} / {HAND_LIMIT}", 14, MUTED, center=(panel.centerx, panel.y + 98))
 
         for card, rect in self.card_rects(player, panel):

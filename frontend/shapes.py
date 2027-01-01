@@ -1,5 +1,6 @@
 #Smooth shapes shared by every screen
 from functools import lru_cache
+import math
 import pygame
 
 from config import *
@@ -48,6 +49,26 @@ def draw_button(screen, rect, is_hovered, is_main):
         color = mix(color, (255, 255, 255), 0.3)
     draw_box(screen, rect, color, 12, mix(color, DARK, 0.3), 2)
     return rect
+
+@lru_cache(maxsize=None)
+def make_gear(color, middle):
+    def paint(surface):
+        center = pygame.Vector2(surface.get_rect().center)
+        for i in range(8):
+            tooth = pygame.Vector2(0, -14 * SCALE).rotate(i * 45)
+            side = pygame.Vector2(3 * SCALE, 0).rotate(i * 45)
+            pygame.draw.polygon(surface, color, [center + side, center + side + tooth, center - side + tooth, center - side])
+        pygame.draw.circle(surface, color, center, 10 * SCALE)
+        pygame.draw.circle(surface, middle, center, 4.5 * SCALE)
+    return smooth((30, 30), paint)
+
+#Settings button in the corner of every screen, mouse is None when it can't be clicked
+def draw_settings_button(screen, mouse):
+    rect = pygame.Rect(SETTINGS_RECT)
+    color = GOLD if mouse is not None and rect.collidepoint(mouse) else BRASS
+    draw_box(screen, rect, WOOD_DARK, 14, color, 2, shadow=True)
+    gear = make_gear(color, WOOD_DARK)
+    screen.blit(gear, gear.get_rect(center=rect.center))
 
 def make_coin():
     def paint(surface):
