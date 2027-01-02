@@ -25,15 +25,15 @@ class DropResult:
 class Board:
     def __init__(self):
         self.barrels = [
-            Barrel(1, 2, [Card.DOUBLE_COIN, Card.SECOND_CHANCE]),
-            Barrel(2, 4, [Card.ARMOURED_SHIP, Card.RUM]),
-            Barrel(3, 6, [Card.SAFETY_NET, Card.FOURTH_FLAG]),
+            Barrel(1, 5, [Card.DOUBLE_COIN, Card.SECOND_CHANCE]),
+            Barrel(2, 6, [Card.ARMOURED_SHIP, Card.RUM]),
+            Barrel(3, 7, [Card.SAFETY_NET, Card.FOURTH_FLAG]),
             Barrel(4, 10),
             Barrel(5, 10),
             Barrel(6, 10),
-            Barrel(7, 6, [Card.BARNACLES, Card.CHOP_CHOP]),
-            Barrel(8, 4, [Card.CURRENT, Card.LIGHTNING_STRIKE]),
-            Barrel(9, 2, [Card.HIJACK, Card.WHIRLPOOL]),
+            Barrel(7, 7, [Card.BARNACLES, Card.CHOP_CHOP]),
+            Barrel(8, 6, [Card.CURRENT, Card.LIGHTNING_STRIKE]),
+            Barrel(9, 5, [Card.HIJACK, Card.WHIRLPOOL]),
         ]
         # The multipliers for each number of flags per barrel
         self.flag_multipliers = {0: 1, 1: 2, 2: 2.5, 3: 3, 4: 3.5}
